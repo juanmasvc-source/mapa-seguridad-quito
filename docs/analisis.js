@@ -1,0 +1,152 @@
+/*
+ * Cálculos del mapa de seguridad de Quito. Funciones puras, sin dependencias, para que se
+ * puedan probar con Node y usar en el navegador.
+ *
+ * Cada caso tiene: f (fecha AAAA-MM-DD), h (hora 0-23 o null), lat, lon, sc (subcircuito),
+ * d (distrito) y pub (1 si fue en un lugar público).
+ */
+(function (raiz) {
+  "use strict";
+
+  const RADIO_TIERRA_KM = 6371;
+
+  function distanciaKm(lat1, lon1, lat2, lon2) {
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * RADIO_TIERRA_KM * Math.asin(Math.sqrt(a));
+  }
+
+  function anio(caso) {
+    return Number(caso.f.slice(0, 4));
+  }
+
+  /** Casos entre dos años, ambos incluidos. */
+  function filtrar(casos, desde, hasta) {
+    return casos.filter((c) => anio(c) >= desde && anio(c) <= hasta);
+  }
+
+  function enRadio(casos, lat, lon, km) {
+    return casos.filter((c) => distanciaKm(lat, lon, c.lat, c.lon) <= km);
+  }
+
+  /** Cuántos casos hubo en cada franja del día. */
+  function franjas(casos) {
+    const r = { madrugada: 0, manana: 0, tarde: 0, noche: 0, sinDato: 0 };
+    for (const c of casos) {
+      if (c.h === null || c.h === undefined) r.sinDato++;
+      else if (c.h < 6) r.madrugada++;
+      else if (c.h < 12) r.manana++;
+      else if (c.h < 18) r.tarde++;
+      else r.noche++;
+    }
+    return r;
+  }
+
+  function sumarMeses(fechaIso, meses) {
+    const [a, m, d] = fechaIso.split("-").map(Number);
+    const fecha = new Date(Date.UTC(a, m - 1 + meses, d));
+    return fecha.toISOString().slice(0, 10);
+  }
+
+  /** Compara los últimos 12 meses (hasta `fechaFin`) con los 12 anteriores. */
+  function tendencia(casos, fechaFin) {
+    const hace12 = sumarMeses(fechaFin, -12);
+    const hace24 = sumarMeses(fechaFin, -24);
+    let ultimos = 0;
+    let anteriores = 0;
+    for (const c of casos) {
+      if (c.f > hace12 && c.f <= fechaFin) ultimos++;
+      else if (c.f > hace24 && c.f <= hace12) anteriores++;
+    }
+    const cambioPct = anteriores === 0 ? null : Math.round(((ultimos - anteriores) / anteriores) * 100);
+    return { ultimos12: ultimos, anteriores12: anteriores, cambioPct };
+  }
+
+  /**
+   * Puntos de referencia para comparar: el centro de cada celda de ~1 km que tuvo al menos un
+   * caso en todo el período. Así se compara con zonas habitadas, no con montañas vacías.
+   */
+  function celdasReferencia(casos, tamano = 0.01) {
+    const vistas = new Map();
+    for (const c of casos) {
+      const i = Math.floor(c.lat / tamano);
+      const j = Math.floor(c.lon / tamano);
+      const clave = i + ":" + j;
+      if (!vistas.has(clave)) vistas.set(clave, { lat: (i + 0.5) * tamano, lon: (j + 0.5) * tamano });
+    }
+    return [...vistas.values()];
+  }
+
+  /** Percentil de un conteo frente a los conteos de referencia, y nivel en tercios. */
+  function nivel(conteo, conteosReferencia) {
+    if (!conteosReferencia.length) return { percentil: null, nivel: "sin datos" };
+    const menores = conteosReferencia.filter((x) => x < conteo).length;
+    const iguales = conteosReferencia.filter((x) => x === conteo).length;
+    const percentil = Math.round(((menores + iguales / 2) / conteosReferencia.length) * 100);
+    const etiqueta = percentil < 34 ? "bajo" : percentil < 67 ? "medio" : "alto";
+    return { percentil, nivel: etiqueta };
+  }
+
+  function contarPor(casos, campo) {
+    const conteo = new Map();
+    for (const c of casos) conteo.set(c[campo], (conteo.get(c[campo]) || 0) + 1);
+    return conteo;
+  }
+
+  /** Los `n` valores de `campo` con más casos. */
+  function ranking(casos, campo = "sc", n = 10) {
+    return [...contarPor(casos, campo).entries()]
+      .map(([nombre, total]) => ({ nombre, total }))
+      .sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre))
+      .slice(0, n);
+  }
+
+  function porAnio(casos) {
+    const conteo = contarPor(casos.map((c) => ({ a: anio(c) })), "a");
+    return [...conteo.entries()].sort((a, b) => a[0] - b[0]).map(([a, total]) => ({ anio: a, total }));
+  }
+
+  /**
+   * Informe de la zona alrededor de un punto.
+   * opciones: { desde, hasta, radioKm, fechaFin, referencia }
+   */
+  function informeZona(todos, lat, lon, opciones) {
+    const { desde, hasta, radioKm = 1, fechaFin } = opciones;
+    const enPeriodo = filtrar(todos, desde, hasta);
+    const cerca = enRadio(enPeriodo, lat, lon, radioKm);
+    const referencia = opciones.referencia || celdasReferencia(todos);
+    const conteos = referencia.map((p) => enRadio(enPeriodo, p.lat, p.lon, radioKm).length);
+    const anios = hasta - desde + 1;
+    return {
+      lat,
+      lon,
+      radioKm,
+      total: cerca.length,
+      porAnio: Math.round((cerca.length / anios) * 10) / 10,
+      enLugarPublico: cerca.filter((c) => c.pub === 1).length,
+      franjas: franjas(cerca),
+      tendencia: tendencia(enRadio(todos, lat, lon, radioKm), fechaFin),
+      subcircuitos: ranking(cerca, "sc", 3),
+      ...nivel(cerca.length, conteos),
+    };
+  }
+
+  /** Compara dos lugares, por ejemplo dos departamentos para alquilar. */
+  function comparar(todos, a, b, opciones) {
+    const ia = informeZona(todos, a.lat, a.lon, opciones);
+    const ib = informeZona(todos, b.lat, b.lon, opciones);
+    let menor = "empate";
+    if (ia.total < ib.total) menor = "a";
+    else if (ib.total < ia.total) menor = "b";
+    return { a: ia, b: ib, menosCasos: menor };
+  }
+
+  const Analisis = {
+    distanciaKm, filtrar, enRadio, franjas, tendencia, celdasReferencia, nivel,
+    ranking, porAnio, informeZona, comparar, sumarMeses,
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = Analisis;
+  else raiz.Analisis = Analisis;
+})(typeof window !== "undefined" ? window : globalThis);

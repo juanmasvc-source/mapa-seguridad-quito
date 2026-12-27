@@ -1,0 +1,9 @@
+{
+  "name": "mapa-seguridad-quito",
+  "private": true,
+  "description": "Mapa de homicidios de Quito para decidir dónde vivir o por dónde transitar",
+  "scripts": {
+    "test": "node --test tests/analisis.test.cjs tests/app.test.cjs"
+  },
+  "license": "MIT"
+}

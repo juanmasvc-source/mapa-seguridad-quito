@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>¿Qué tan segura es esta zona de Quito?</title>
+  <meta name="description" content="Mapa histórico de homicidios en Quito con datos oficiales, para decidir dónde vivir o por dónde transitar.">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>¿Qué tan segura es esta zona de Quito?</h1>
+  <p id="resumen-datos">Cargando datos…</p>
+</header>
+
+<section class="controles">
+  <form id="buscar" class="buscar">
+    <input id="direccion" type="search" placeholder="Busca un barrio o dirección, por ejemplo: La Carolina" aria-label="Barrio o dirección">
+    <button>Buscar</button>
+  </form>
+  <label>Desde <select id="desde"></select></label>
+  <label>Hasta <select id="hasta"></select></label>
+  <label>Radio
+    <select id="radio">
+      <option value="0.5">500 m</option>
+      <option value="1" selected>1 km</option>
+      <option value="2">2 km</option>
+    </select>
+  </label>
+  <label class="interruptor"><input id="modo-comparar" type="checkbox"> Comparar dos lugares</label>
+</section>
+
+<p id="instruccion" class="instruccion">Toca el mapa o busca una dirección para ver el informe de esa zona.</p>
+
+<div class="contenido">
+  <div id="mapa" aria-label="Mapa de calor de homicidios en Quito"></div>
+  <aside id="panel">
+    <div id="informe"></div>
+    <div id="ranking"></div>
+  </aside>
+</div>
+
+<section class="avisos">
+  <h2>Antes de decidir</h2>
+  <ul>
+    <li>Los datos son <strong>homicidios intencionales</strong> (homicidios, asesinatos, femicidios y sicariatos) registrados por el Ministerio del Interior. No incluyen robos ni otros delitos, que no están publicados con ubicación como datos abiertos.</li>
+    <li>Las ubicaciones están redondeadas a unos 100 metros. Un nivel "bajo" no garantiza que una zona sea segura.</li>
+    <li>El nivel compara la zona con el resto de zonas de Quito donde hubo al menos un caso desde 2014.</li>
+    <li>Los números no están ajustados por la cantidad de gente: en zonas con mucho comercio o transporte hay más casos, aunque el riesgo para cada persona pueda ser menor.</li>
+  </ul>
+  <p class="fuente">Fuente: <span id="fuente"></span>. Mapa: © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>. Búsqueda: Nominatim (OpenStreetMap).</p>
+</section>
+
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/leaflet-heat/leaflet-heat.js"></script>
+<script src="datos.js"></script>
+<script src="analisis.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
