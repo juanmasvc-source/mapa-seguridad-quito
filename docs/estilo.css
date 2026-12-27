@@ -29,3 +29,4 @@ aside { max-height: 70vh; overflow: auto; }
 .avisos { padding: 0 1.2rem 2rem; max-width: 900px; }
 .mini { color: var(--gris); font-size: .9rem; }
 @media (max-width: 860px) { .contenido { grid-template-columns: 1fr; } #mapa { height: 55vh; } aside { max-height: none; } }
+.compartir { display: inline-block; background: #1f7a4d; color: #fff; padding: .4rem .8rem; border-radius: 8px; text-decoration: none; }

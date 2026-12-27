@@ -13,8 +13,8 @@ function elemento(id) {
   };
 }
 
-function cargarApp(datos) {
-  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion"];
+function cargarApp(datos, { hash = "" } = {}) {
+  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "hora", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion"];
   const elementos = Object.fromEntries(ids.map((id) => [id, elemento(id)]));
   elementos.radio.value = "1";
   let clicMapa = null;
@@ -25,14 +25,17 @@ function cargarApp(datos) {
     tileLayer: capa, heatLayer: () => calor, circle: capa, marker: capa,
   };
   const ventana = { DATOS_HOMICIDIOS: datos };
+  const historial = [];
   const contexto = vm.createContext({
     window: ventana, document: { getElementById: (id) => elementos[id] }, L,
+    location: { hash, href: "https://ejemplo.github.io/mapa/" + hash },
+    history: { replaceState: (_a, _b, url) => historial.push(url) },
     Option: function (texto, valor) { this.text = texto; this.value = valor; }, console,
   });
   const web = path.join(__dirname, "..", "docs");
   vm.runInContext(fs.readFileSync(path.join(web, "analisis.js"), "utf8").replace("typeof module !== \"undefined\" && module.exports", "false"), contexto);
   vm.runInContext(fs.readFileSync(path.join(web, "app.js"), "utf8"), contexto);
-  return { elementos, clic: (lat, lng) => clicMapa({ latlng: { lat, lng } }), calor };
+  return { elementos, clic: (lat, lng) => clicMapa({ latlng: { lat, lng } }), calor, historial };
 }
 
 const DATOS = {
@@ -77,4 +80,22 @@ test("modo comparar muestra A y B", () => {
 test("sin datos muestra cómo generarlos", () => {
   const app = cargarApp({ meta: {}, casos: [] });
   assert.match(app.elementos["resumen-datos"].textContent, /preparar_datos\.py/);
+});
+
+test("filtro por hora cambia el mapa de calor", () => {
+  const app = cargarApp(DATOS);
+  assert.equal(app.calor.puntos.length, 3);
+  app.elementos.hora.value = "noche";
+  app.elementos.hora.oyentes.change();
+  assert.equal(app.calor.puntos.length, 2); // 2 h y 21 h
+  assert.match(app.historial.at(-1), /hora=noche/);
+});
+
+test("abre una consulta compartida por enlace y ofrece compartirla", () => {
+  const app = cargarApp(DATOS, { hash: "#p=-0.3000,-78.5550&desde=2025&hasta=2026&radio=1&hora=todo" });
+  const html = app.elementos.informe.innerHTML;
+  assert.match(html, /Lugar compartido/);
+  assert.match(html, /<span class="cifra">2<\/span> homicidios a 1 km de 2025 a 2026/);
+  assert.match(html, /https:\/\/wa\.me\/\?text=/);
+  assert.match(decodeURIComponent(html.match(/wa\.me\/\?text=([^"]+)/)[1]), /mapa\/#p=-0\.3000,-78\.5550/);
 });

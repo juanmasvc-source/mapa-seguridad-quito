@@ -19,6 +19,11 @@ conviene vivir o pasar por aquí?"**.
   meses, franjas horarias y cuántos fueron en la vía pública.
 - **Nivel bajo, medio o alto**: compara la zona con las demás zonas de Quito.
 - **Comparar dos lugares** lado a lado, con cuál tuvo menos casos y cuántos fueron de noche.
+- **¿Por dónde paso de noche?**: filtra el mapa y los informes por franja horaria (noche, día,
+  madrugada) para ver qué zonas cambian cuando oscurece.
+- **Compartir la consulta**: el enlace guarda el lugar, los años, el radio y la hora. Con un botón
+  se envía por WhatsApp y quien lo abre ve el mismo informe, por ejemplo para decidir un arriendo en
+  familia.
 - **Solo Quito** y por subcircuito policial, con el ranking del período elegido.
 - **Privacidad**: el archivo de la página no guarda edad, sexo, etnia ni otros datos de las
   víctimas, y redondea las ubicaciones a unos 100 metros.

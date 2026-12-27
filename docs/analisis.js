@@ -143,7 +143,56 @@
     return { a: ia, b: ib, menosCasos: menor };
   }
 
+  const FRANJAS = {
+    todo: { nombre: "Todo el día", horas: null },
+    noche: { nombre: "Noche (18 a 6 h)", horas: (h) => h >= 18 || h < 6 },
+    dia: { nombre: "Día (6 a 18 h)", horas: (h) => h >= 6 && h < 18 },
+    madrugada: { nombre: "Madrugada (0 a 6 h)", horas: (h) => h < 6 },
+  };
+
+  /** Casos de una franja horaria. Los casos sin hora solo cuentan en "todo". */
+  function filtrarPorHora(casos, franja) {
+    const f = FRANJAS[franja];
+    if (!f || !f.horas) return casos;
+    return casos.filter((c) => c.h !== null && c.h !== undefined && f.horas(c.h));
+  }
+
+  /** Guarda la consulta en el enlace (después de #) para compartirla. */
+  function aEnlace(estado) {
+    const partes = [];
+    if (estado.lugares && estado.lugares.length) {
+      partes.push("p=" + estado.lugares.map((l) => `${l.lat.toFixed(4)},${l.lon.toFixed(4)}`).join(";"));
+    }
+    for (const clave of ["desde", "hasta", "radio", "hora"]) {
+      if (estado[clave] !== undefined && estado[clave] !== null) partes.push(`${clave}=${encodeURIComponent(estado[clave])}`);
+    }
+    return "#" + partes.join("&");
+  }
+
+  /** Lee una consulta compartida. Ignora lo que no entiende. */
+  function deEnlace(hash) {
+    const estado = { lugares: [] };
+    for (const parte of String(hash || "").replace(/^#/, "").split("&")) {
+      const [clave, valor = ""] = parte.split("=");
+      const texto = decodeURIComponent(valor);
+      if (clave === "p") {
+        estado.lugares = texto.split(";").slice(0, 2).map((par) => par.split(",").map(Number))
+          .filter(([lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180)
+          .map(([lat, lon]) => ({ lat, lon }));
+      } else if (clave === "desde" || clave === "hasta") {
+        const n = Number(texto);
+        if (Number.isInteger(n) && n > 1900 && n < 2200) estado[clave] = n;
+      } else if (clave === "radio") {
+        if (["0.5", "1", "2"].includes(texto)) estado.radio = texto;
+      } else if (clave === "hora" && FRANJAS[texto]) {
+        estado.hora = texto;
+      }
+    }
+    return estado;
+  }
+
   const Analisis = {
+    FRANJAS, filtrarPorHora, aEnlace, deEnlace,
     distanciaKm, filtrar, enRadio, franjas, tendencia, celdasReferencia, nivel,
     ranking, porAnio, informeZona, comparar, sumarMeses,
   };

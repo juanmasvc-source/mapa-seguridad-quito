@@ -83,3 +83,24 @@ test("celdas de referencia sin repetir", () => {
   const celdas = A.celdasReferencia(CASOS);
   assert.equal(celdas.length, 2);
 });
+
+test("filtrar por franja horaria", () => {
+  assert.equal(A.filtrarPorHora(CASOS, "todo").length, 6);
+  assert.equal(A.filtrarPorHora(CASOS, "noche").length, 3); // 2, 20 y 23 h
+  assert.equal(A.filtrarPorHora(CASOS, "dia").length, 2);
+  assert.equal(A.filtrarPorHora(CASOS, "madrugada").length, 1);
+  assert.equal(A.filtrarPorHora(CASOS, "inventada").length, 6);
+});
+
+test("enlace para compartir, ida y vuelta", () => {
+  const estado = { lugares: [MARISCAL, QUITUMBE], desde: 2024, hasta: 2026, radio: "1", hora: "noche" };
+  const enlace = A.aEnlace(estado);
+  assert.equal(enlace, "#p=-0.2030,-78.4900;-0.3000,-78.5550&desde=2024&hasta=2026&radio=1&hora=noche");
+  const leido = A.deEnlace(enlace);
+  assert.deepEqual(leido, { lugares: [{ lat: -0.203, lon: -78.49 }, { lat: -0.3, lon: -78.555 }], desde: 2024, hasta: 2026, radio: "1", hora: "noche" });
+});
+
+test("un enlace raro no rompe nada", () => {
+  assert.deepEqual(A.deEnlace("#p=abc;1,2,3&desde=hola&radio=99&hora=<script>&x=1"), { lugares: [{ lat: 1, lon: 2 }] });
+  assert.deepEqual(A.deEnlace(""), { lugares: [] });
+});

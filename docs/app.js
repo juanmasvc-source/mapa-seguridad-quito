@@ -28,6 +28,16 @@
   }
   $("desde").value = Math.max(anioMin, anioMax - 2); // últimos 3 años por defecto
   $("hasta").value = anioMax;
+  for (const [clave, f] of Object.entries(A.FRANJAS)) $("hora").add(new Option(f.nombre, clave));
+  $("hora").value = "todo";
+
+  // Una consulta compartida por enlace (#p=...&desde=...) abre igual que la dejó quien la envió.
+  const compartido = A.deEnlace(typeof location !== "undefined" ? location.hash : "");
+  if (compartido.desde) $("desde").value = Math.min(Math.max(compartido.desde, anioMin), anioMax);
+  if (compartido.hasta) $("hasta").value = Math.min(Math.max(compartido.hasta, anioMin), anioMax);
+  if (compartido.radio) $("radio").value = compartido.radio;
+  if (compartido.hora) $("hora").value = compartido.hora;
+  if (compartido.lugares.length === 2) $("modo-comparar").checked = true;
 
   const mapa = L.map("mapa").setView(QUITO, 12);
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -36,7 +46,7 @@
   }).addTo(mapa);
   const calor = L.heatLayer([], { radius: 18, blur: 20, maxZoom: 15 }).addTo(mapa);
 
-  let lugares = []; // hasta 2 puntos: [{lat, lon, nombre}]
+  let lugares = compartido.lugares.map((l, i) => ({ ...l, nombre: compartido.lugares.length === 2 ? (i ? "Lugar B" : "Lugar A") : "Lugar compartido" }));
   let marcas = [];
 
   function opciones() {
@@ -55,9 +65,29 @@
     return String(texto).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   }
 
+  /** Casos de la franja horaria elegida: así se ve por dónde es más riesgoso pasar de noche. */
+  function activos() {
+    return A.filtrarPorHora(casos, $("hora").value || "todo");
+  }
+
+  function enlaceActual() {
+    const o = opciones();
+    return A.aEnlace({ lugares, desde: o.desde, hasta: o.hasta, radio: $("radio").value, hora: $("hora").value });
+  }
+
+  function guardarEnlace() {
+    if (typeof history !== "undefined" && history.replaceState) history.replaceState(null, "", enlaceActual());
+  }
+
+  function botonCompartir(texto) {
+    const base = typeof location !== "undefined" ? location.href.split("#")[0] : "";
+    const url = "https://wa.me/?text=" + encodeURIComponent(texto + " " + base + enlaceActual());
+    return `<p><a class="compartir" href="${url}" target="_blank" rel="noopener">Compartir por WhatsApp</a></p>`;
+  }
+
   function dibujarCalor() {
     const o = opciones();
-    calor.setLatLngs(A.filtrar(casos, o.desde, o.hasta).map((c) => [c.lat, c.lon, 0.6]));
+    calor.setLatLngs(A.filtrar(activos(), o.desde, o.hasta).map((c) => [c.lat, c.lon, 0.6]));
   }
 
   function textoTendencia(t) {
@@ -102,7 +132,7 @@
       return;
     }
     if (lugares.length === 2) {
-      const r = A.comparar(casos, lugares[0], lugares[1], o);
+      const r = A.comparar(activos(), lugares[0], lugares[1], o);
       const veredicto = r.menosCasos === "empate"
         ? "Los dos lugares tienen la misma cantidad de casos."
         : `${escapar(lugares[r.menosCasos === "a" ? 0 : 1].nombre)} tuvo ${Math.abs(r.a.total - r.b.total)} homicidios menos cerca.`;
@@ -119,17 +149,20 @@
             <tr><td>De noche (18 a 6 h)</td><td>${r.a.franjas.noche + r.a.franjas.madrugada}</td><td>${r.b.franjas.noche + r.b.franjas.madrugada}</td></tr>
           </table>
         </div>
+        ${botonCompartir(`Comparé dos lugares de Quito: A tuvo ${r.a.total} homicidios cerca y B tuvo ${r.b.total} (${o.desde}-${o.hasta}).`)}
         ${tarjetaInforme(r.a, "A: " + lugares[0].nombre)}
         ${tarjetaInforme(r.b, "B: " + lugares[1].nombre)}`;
       return;
     }
     const lugar = lugares[0];
-    $("informe").innerHTML = tarjetaInforme(A.informeZona(casos, lugar.lat, lugar.lon, o), lugar.nombre);
+    const inf = A.informeZona(activos(), lugar.lat, lugar.lon, o);
+    $("informe").innerHTML = tarjetaInforme(inf, lugar.nombre)
+      + botonCompartir(`Esta zona de Quito tuvo ${inf.total} homicidios a ${inf.radioKm} km (${o.desde}-${o.hasta}), nivel ${inf.nivel}.`);
   }
 
   function dibujarRanking() {
     const o = opciones();
-    const enPeriodo = A.filtrar(casos, o.desde, o.hasta);
+    const enPeriodo = A.filtrar(activos(), o.desde, o.hasta);
     const top = A.ranking(enPeriodo, "sc", 10);
     const anios = A.porAnio(casos);
     const maximo = Math.max(...anios.map((x) => x.total));
@@ -164,9 +197,11 @@
     }
     dibujarMarcas();
     dibujarInforme();
+    guardarEnlace();
   }
 
   function actualizarTodo() {
+    guardarEnlace();
     dibujarCalor();
     dibujarMarcas();
     dibujarInforme();
@@ -174,7 +209,7 @@
   }
 
   mapa.on("click", (e) => elegir(e.latlng.lat, e.latlng.lng));
-  ["desde", "hasta", "radio"].forEach((id) => $(id).addEventListener("change", actualizarTodo));
+  ["desde", "hasta", "radio", "hora"].forEach((id) => $(id).addEventListener("change", actualizarTodo));
   $("modo-comparar").addEventListener("change", () => {
     lugares = lugares.slice(0, 1);
     $("instruccion").textContent = $("modo-comparar").checked
