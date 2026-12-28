@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="Logo de Mapa de seguridad de Quito" width="160" />
+  <img src="https://raw.githubusercontent.com/juanmasvc-source/mapa-seguridad-quito/main/assets/logo.svg" alt="Logo de Mapa de seguridad de Quito" width="160" />
 </p>
 
 <h1 align="center">¿Qué tan segura es esta zona de Quito?</h1>
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/capturas/mapa.jpg" alt="Mapa de calor de homicidios en Quito con el ranking de subcircuitos" width="860" />
+  <img src="https://raw.githubusercontent.com/juanmasvc-source/mapa-seguridad-quito/main/assets/capturas/mapa.jpg" alt="Mapa de calor de homicidios en Quito con el ranking de subcircuitos" width="860" />
 </p>
 
 ## Para qué sirve
@@ -29,7 +29,7 @@ Usa los datos abiertos del Ministerio del Interior, de 2014 a noviembre de 2026.
 ## Cómo se ve
 
 <p align="center">
-  <img src="assets/capturas/comparar.jpg" alt="Comparación de dos lugares de Quito con su nivel, casos y casos de noche" width="860" />
+  <img src="https://raw.githubusercontent.com/juanmasvc-source/mapa-seguridad-quito/main/assets/capturas/comparar.jpg" alt="Comparación de dos lugares de Quito con su nivel, casos y casos de noche" width="860" />
   <br><sub>Comparar dos lugares: nivel, casos, tendencia y casos de noche, lado a lado.</sub>
 </p>
 
