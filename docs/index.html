@@ -16,9 +16,11 @@
 
 <section class="controles">
   <form id="buscar" class="buscar">
-    <input id="direccion" type="search" placeholder="Busca un barrio o dirección, por ejemplo: La Carolina" aria-label="Barrio o dirección">
+    <input id="direccion" type="search" list="barrios" autocomplete="off" placeholder="Barrio o dirección, por ejemplo: La Mariscal" aria-label="Barrio o dirección">
+    <datalist id="barrios"></datalist>
     <button>Buscar</button>
   </form>
+  <button id="mi-ubicacion" type="button" class="secundario">Usar mi ubicación</button>
   <label>Desde <select id="desde"></select></label>
   <label>Hasta <select id="hasta"></select></label>
   <label>Radio

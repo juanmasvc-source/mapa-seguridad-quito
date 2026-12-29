@@ -18,7 +18,7 @@
 
 ## Para qué sirve
 
-- **Toca el mapa o busca un barrio** y ves cuántos casos hubo a 500 m, 1 km o 2 km, si suben o bajan y a qué hora pasan más.
+- **Toca el mapa, busca un barrio o usa tu ubicación** y ves cuántos casos hubo a 500 m, 1 km o 2 km, si suben o bajan y a qué hora pasan más.
 - **Nivel bajo, medio o alto** frente al resto de zonas de Quito.
 - **Compara dos lugares**, por ejemplo dos departamentos que piensas alquilar.
 - **Filtra por hora** para ver por dónde es más riesgoso pasar de noche.
@@ -73,8 +73,8 @@ Eso escribe `docs/datos.js`. El script también acepta un CSV con las mismas col
   agregar con el mismo formato.
 - Los números no están ajustados por población ni por cuánta gente pasa por la zona.
 - Un nivel "bajo" no garantiza seguridad. Úsalo como un dato más para decidir.
-- La búsqueda de direcciones usa Nominatim de OpenStreetMap y necesita internet; si falla, toca el
-  mapa.
+- Los 85 barrios que aparecen en los datos se buscan sin conexión. Otras direcciones se buscan en
+  Nominatim de OpenStreetMap; si no responde, toca el mapa. Tu ubicación se usa solo en tu navegador.
 
 </details>
 

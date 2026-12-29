@@ -169,6 +169,57 @@
     return "#" + partes.join("&");
   }
 
+  /** Texto sin tildes ni mayúsculas, para comparar nombres de barrios. */
+  function sinTildes(texto) {
+    return String(texto || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  }
+
+  const MINUSCULAS = new Set(["de", "del", "la", "las", "los", "el", "y"]);
+
+  /** "LADERAS DE SAN FRANCISCO" → "Laderas de San Francisco". */
+  function nombrePropio(texto) {
+    return String(texto || "").toLowerCase().split(" ").filter(Boolean)
+      .map((p, i) => (i && MINUSCULAS.has(p) ? p : p.charAt(0).toUpperCase() + p.slice(1))).join(" ");
+  }
+
+  /**
+   * Barrios sacados de los propios datos: cada subcircuito policial sin su número ("LA MARISCAL 3" →
+   * "La Mariscal"), con el punto medio de sus casos. Sirven para buscar sin depender de internet.
+   */
+  function barrios(casos, minimo = 2) {
+    const grupos = new Map();
+    for (const c of casos) {
+      const base = String(c.sc || "").replace(/\s+\d+$/, "").trim();
+      if (!base || base === "SIN DATO" || /[<>]/.test(base)) continue;
+      const g = grupos.get(base) || { lat: 0, lon: 0, total: 0 };
+      g.lat += c.lat; g.lon += c.lon; g.total++;
+      grupos.set(base, g);
+    }
+    return [...grupos].filter(([, g]) => g.total >= minimo)
+      .map(([base, g]) => ({ nombre: nombrePropio(base), lat: g.lat / g.total, lon: g.lon / g.total, total: g.total }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  }
+
+  /** El barrio que mejor coincide con lo escrito: igual, luego que empiece así, luego que lo contenga. */
+  function buscarBarrio(lista, texto) {
+    const q = sinTildes(texto);
+    if (q.length < 3) return null;
+    const con = lista.map((b) => ({ b, n: sinTildes(b.nombre) }));
+    const hallado = con.find((x) => x.n === q) || con.find((x) => x.n.startsWith(q)) || con.find((x) => x.n.includes(q));
+    return hallado ? hallado.b : null;
+  }
+
+  /** El barrio más cercano a un punto, si hay uno a menos de `maxKm`. */
+  function barrioCercano(lista, lat, lon, maxKm = 1.5) {
+    let mejor = null;
+    let distancia = Infinity;
+    for (const b of lista) {
+      const d = distanciaKm(lat, lon, b.lat, b.lon);
+      if (d < distancia) { distancia = d; mejor = b; }
+    }
+    return distancia <= maxKm ? mejor : null;
+  }
+
   /** Lee una consulta compartida. Ignora lo que no entiende. */
   function deEnlace(hash) {
     const estado = { lugares: [] };
@@ -192,7 +243,7 @@
   }
 
   const Analisis = {
-    FRANJAS, filtrarPorHora, aEnlace, deEnlace,
+    FRANJAS, filtrarPorHora, aEnlace, deEnlace, sinTildes, nombrePropio, barrios, buscarBarrio, barrioCercano,
     distanciaKm, filtrar, enRadio, franjas, tendencia, celdasReferencia, nivel,
     ranking, porAnio, informeZona, comparar, sumarMeses,
   };

@@ -104,3 +104,21 @@ test("un enlace raro no rompe nada", () => {
   assert.deepEqual(A.deEnlace("#p=abc;1,2,3&desde=hola&radio=99&hora=<script>&x=1"), { lugares: [{ lat: 1, lon: 2 }] });
   assert.deepEqual(A.deEnlace(""), { lugares: [] });
 });
+
+test("barrios desde los subcircuitos, búsqueda sin tildes y el más cercano", () => {
+  const casos = [
+    { lat: -0.20, lon: -78.49, sc: "LA MARISCAL 1" }, { lat: -0.21, lon: -78.50, sc: "LA MARISCAL 3" },
+    { lat: -0.30, lon: -78.55, sc: "GUAMANÍ 1" }, { lat: -0.31, lon: -78.56, sc: "GUAMANÍ 2" },
+    { lat: -0.1, lon: -78.4, sc: "SIN DATO" }, { lat: -0.1, lon: -78.4, sc: "SIN DATO" }, { lat: -0.4, lon: -78.6, sc: "SOLO 1" },
+  ];
+  const lista = A.barrios(casos);
+  assert.deepEqual(lista.map((b) => b.nombre), ["Guamaní", "La Mariscal"]);
+  assert.ok(Math.abs(lista[1].lat - -0.205) < 1e-9);
+  assert.equal(A.buscarBarrio(lista, "guamani").nombre, "Guamaní");
+  assert.equal(A.buscarBarrio(lista, "Marisc").nombre, "La Mariscal");
+  assert.equal(A.buscarBarrio(lista, "la"), null);
+  assert.equal(A.buscarBarrio(lista, "Cumbayá"), null);
+  assert.equal(A.barrioCercano(lista, -0.206, -78.494).nombre, "La Mariscal");
+  assert.equal(A.barrioCercano(lista, 0.5, -78.0), null);
+  assert.equal(A.nombrePropio("LADERAS DE SAN FRANCISCO"), "Laderas de San Francisco");
+});

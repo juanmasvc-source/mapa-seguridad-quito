@@ -14,7 +14,7 @@ function elemento(id) {
 }
 
 function cargarApp(datos, { hash = "" } = {}) {
-  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "hora", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion"];
+  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "hora", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion", "barrios", "mi-ubicacion"];
   const elementos = Object.fromEntries(ids.map((id) => [id, elemento(id)]));
   elementos.radio.value = "1";
   let clicMapa = null;
@@ -98,4 +98,22 @@ test("abre una consulta compartida por enlace y ofrece compartirla", () => {
   assert.match(html, /<span class="cifra">2<\/span> homicidios a 1 km de 2025 a 2026/);
   assert.match(html, /https:\/\/wa\.me\/\?text=/);
   assert.match(decodeURIComponent(html.match(/wa\.me\/\?text=([^"]+)/)[1]), /mapa\/#p=-0\.3000,-78\.5550/);
+});
+
+test("busca un barrio de los datos sin internet y nombra el punto tocado", async () => {
+  const datos = { ...DATOS, casos: [...DATOS.casos, { f: "2025-01-01", h: 3, lat: -0.205, lon: -78.492, sc: "MARISCAL 2", d: "EUGENIO ESPEJO", pub: 1 }] };
+  const app = cargarApp(datos);
+  assert.match(app.elementos.barrios.innerHTML, /<option value="Mariscal">/);
+  app.elementos.direccion.value = "mariscal";
+  await app.elementos.buscar.oyentes.submit({ preventDefault() {} });
+  assert.match(app.elementos.informe.innerHTML, /<h3>Mariscal<\/h3>/);
+  app.clic(-0.2045, -78.4915);
+  assert.match(app.elementos.informe.innerHTML, /<h3>Cerca de Mariscal<\/h3>/);
+});
+
+test("si la búsqueda en internet falla, lo dice sin romperse", async () => {
+  const app = cargarApp(DATOS);
+  app.elementos.direccion.value = "Calle que no existe";
+  await app.elementos.buscar.oyentes.submit({ preventDefault() {} });
+  assert.match(app.elementos.instruccion.textContent, /Elige un barrio de la lista o toca el mapa/);
 });

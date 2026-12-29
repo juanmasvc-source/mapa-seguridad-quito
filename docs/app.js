@@ -15,6 +15,9 @@
   const casos = datos.casos;
   const meta = datos.meta;
   const referencia = A.celdasReferencia(casos);
+  // Barrios de los propios datos: la búsqueda los encuentra aunque no haya internet para Nominatim.
+  const listaBarrios = A.barrios(casos);
+  if ($("barrios")) $("barrios").innerHTML = listaBarrios.map((b) => `<option value="${escapar(b.nombre)}"></option>`).join("");
   const anioMin = Number(meta.desde.slice(0, 4));
   const anioMax = Number(meta.hasta.slice(0, 4));
 
@@ -187,8 +190,20 @@
     ]);
   }
 
+  function nombreDelPunto(lat, lon) {
+    const b = A.barrioCercano(listaBarrios, lat, lon);
+    return b ? `Cerca de ${b.nombre}` : `Punto (${lat.toFixed(4)}, ${lon.toFixed(4)})`;
+  }
+
+  /** En el celular el informe queda debajo del mapa: se lleva a la vista para que no pase desapercibido. */
+  function mostrarInformeEnPantalla() {
+    const panel = $("informe");
+    const angosta = typeof window.matchMedia === "function" && window.matchMedia("(max-width: 860px)").matches;
+    if (angosta && panel && panel.scrollIntoView) panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
   function elegir(lat, lon, nombre) {
-    const lugar = { lat, lon, nombre: nombre || `Punto (${lat.toFixed(4)}, ${lon.toFixed(4)})` };
+    const lugar = { lat, lon, nombre: nombre || nombreDelPunto(lat, lon) };
     if ($("modo-comparar").checked) {
       lugares = lugares.length >= 2 ? [lugar] : [...lugares, lugar];
       $("instruccion").textContent = lugares.length === 1 ? "Ahora elige el segundo lugar (B)." : "Toca el mapa para empezar otra comparación.";
@@ -198,6 +213,7 @@
     dibujarMarcas();
     dibujarInforme();
     guardarEnlace();
+    if (!$("modo-comparar").checked || lugares.length === 2) mostrarInformeEnPantalla();
   }
 
   function actualizarTodo() {
@@ -219,11 +235,21 @@
     dibujarInforme();
   });
 
-  // Búsqueda con Nominatim (OpenStreetMap), limitada a la zona de Quito.
+  function irA(lat, lon, nombre) {
+    mapa.setView([lat, lon], 14);
+    elegir(lat, lon, nombre);
+  }
+
+  // Primero se busca entre los barrios de los datos; si no está, en Nominatim (OpenStreetMap), limitado a Quito.
   $("buscar").addEventListener("submit", async (e) => {
     e.preventDefault();
     const texto = $("direccion").value.trim();
     if (!texto) return;
+    const barrio = A.buscarBarrio(listaBarrios, texto);
+    if (barrio) {
+      irA(barrio.lat, barrio.lon, barrio.nombre);
+      return;
+    }
     const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ec&bounded=1"
       + "&viewbox=-78.85,0.15,-78.15,-0.45&q=" + encodeURIComponent(texto + ", Quito");
     try {
@@ -234,14 +260,49 @@
         return;
       }
       const r = resultados[0];
-      const lat = Number(r.lat);
-      const lon = Number(r.lon);
-      mapa.setView([lat, lon], 14);
-      elegir(lat, lon, texto);
+      irA(Number(r.lat), Number(r.lon), texto);
     } catch (error) {
-      $("instruccion").textContent = "La búsqueda no respondió. Toca el mapa para elegir el lugar.";
+      $("instruccion").textContent = `No pude buscar "${texto}" en este momento. Elige un barrio de la lista o toca el mapa.`;
     }
   });
+
+  // "¿Qué tan segura es la zona donde estoy?": la ubicación se usa solo en este navegador.
+  const botonUbicacion = $("mi-ubicacion");
+  if (botonUbicacion) {
+    if (typeof navigator === "undefined" || !navigator.geolocation) botonUbicacion.hidden = true;
+    botonUbicacion.addEventListener("click", () => {
+      $("instruccion").textContent = "Buscando tu ubicación…";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude: lat, longitude: lon } = pos.coords;
+          if (Math.abs(lat - QUITO[0]) > 0.4 || Math.abs(lon - QUITO[1]) > 0.4) {
+            $("instruccion").textContent = "Parece que no estás en Quito. Busca un barrio o toca el mapa.";
+            return;
+          }
+          $("instruccion").textContent = "Este es el informe de la zona donde estás.";
+          irA(lat, lon, "Donde estás");
+        },
+        () => { $("instruccion").textContent = "No pude ver tu ubicación. Busca un barrio o toca el mapa."; },
+        { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+      );
+    });
+  }
+
+  // Si pegan otro enlace compartido en la misma pestaña, se abre esa consulta.
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("hashchange", () => {
+      if (location.hash === enlaceActual()) return;
+      const nuevo = A.deEnlace(location.hash);
+      if (nuevo.desde) $("desde").value = Math.min(Math.max(nuevo.desde, anioMin), anioMax);
+      if (nuevo.hasta) $("hasta").value = Math.min(Math.max(nuevo.hasta, anioMin), anioMax);
+      if (nuevo.radio) $("radio").value = nuevo.radio;
+      if (nuevo.hora) $("hora").value = nuevo.hora;
+      $("modo-comparar").checked = nuevo.lugares.length === 2;
+      lugares = nuevo.lugares.map((l, i) => ({ ...l, nombre: nuevo.lugares.length === 2 ? (i ? "Lugar B" : "Lugar A") : nombreDelPunto(l.lat, l.lon) }));
+      if (lugares[0]) mapa.setView([lugares[0].lat, lugares[0].lon], 14);
+      actualizarTodo();
+    });
+  }
 
   actualizarTodo();
 })();
