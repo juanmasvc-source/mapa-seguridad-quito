@@ -24,6 +24,8 @@
   $("resumen-datos").textContent =
     `${meta.total.toLocaleString("es-EC")} homicidios intencionales en Quito, del ${fechaLarga(meta.desde)} al ${fechaLarga(meta.hasta)}.`;
   $("fuente").textContent = meta.fuente;
+  const robos = window.DATOS_ROBOS;
+  if ($("fuente-robos")) $("fuente-robos").textContent = robos ? robos.fuente : "no cargados";
 
   for (let a = anioMin; a <= anioMax; a++) {
     $("desde").add(new Option(a, a));
@@ -48,6 +50,24 @@
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(mapa);
   const calor = L.heatLayer([], { radius: 18, blur: 20, maxZoom: 15 }).addTo(mapa);
+
+  // Robos: solo hay cifras por administración zonal, así que se dibuja un círculo por zona, con otro color.
+  const capaRobos = L.layerGroup();
+  if (robos) {
+    const maximo = Math.max(...robos.porZona.map((z) => z.a2025));
+    for (const z of robos.porZona) {
+      L.circleMarker([z.lat, z.lon], {
+        radius: 8 + 26 * Math.sqrt(z.a2025 / maximo), color: "#d9480f", weight: 2, fillColor: "#d9480f", fillOpacity: 0.3,
+      }).bindTooltip(`${escapar(z.zona)}: ${z.a2025.toLocaleString("es-EC")} robos de ${robos.periodo} ${robos.anios[1]} (${textoCambio(z.a2024, z.a2025)} que en ${robos.anios[0]})`)
+        .addTo(capaRobos);
+    }
+  }
+
+  function textoCambio(antes, ahora) {
+    if (!antes) return "sin dato anterior";
+    const pct = Math.round(((ahora - antes) / antes) * 100);
+    return pct === 0 ? "igual" : `${pct > 0 ? "+" : ""}${pct}%`;
+  }
 
   let lugares = compartido.lugares.map((l, i) => ({ ...l, nombre: compartido.lugares.length === 2 ? (i ? "Lugar B" : "Lugar A") : "Lugar compartido" }));
   let marcas = [];
@@ -163,6 +183,44 @@
       + botonCompartir(`Esta zona de Quito tuvo ${inf.total} homicidios a ${inf.radioKm} km (${o.desde}-${o.hasta}), nivel ${inf.nivel}.`);
   }
 
+  function dibujarRobos() {
+    if (!robos || !$("robos")) return;
+    if (!$("capa-robos") || !$("capa-robos").checked) {
+      $("robos").innerHTML = "";
+      return;
+    }
+    const [antes, ahora] = robos.anios;
+    const fila = (nombre, a, b) => {
+      const pct = a ? Math.round(((b - a) / a) * 100) : 0;
+      return `<tr><td>${escapar(nombre)}</td><td class="num">${b.toLocaleString("es-EC")}</td><td class="num ${pct > 0 ? "sube" : pct < 0 ? "baja" : ""}">${textoCambio(a, b)}</td></tr>`;
+    };
+    const total = (k) => robos.porZona.reduce((s, z) => s + z[k], 0);
+    $("robos").innerHTML = `
+      <div class="tarjeta">
+        <h3>Robos por administración zonal</h3>
+        <p class="mini">De ${robos.periodo} de ${ahora}, frente al mismo periodo de ${antes}. Cada círculo naranja es toda la zona, no el lugar del robo.</p>
+        <table class="robos-tabla"><tr><th>Zona</th><th class="num">${ahora}</th><th class="num">vs ${antes}</th></tr>
+          ${robos.porZona.map((z) => fila(z.zona, z.a2024, z.a2025)).join("")}
+          ${fila("Todo Quito", total("a2024"), total("a2025"))}
+        </table>
+        <h3 style="margin-top:.8rem">Por tipo de robo, todo Quito</h3>
+        <table class="robos-tabla">${robos.porTipo.map((t) => fila(t.tipo, t.a2024, t.a2025)).join("")}</table>
+        <p class="mini">Fuente: ${escapar(robos.fuente)}. Corte: ${fechaLarga(robos.corte)}. <a href="${escapar(robos.url)}" target="_blank" rel="noopener">Ver el boletín</a>.</p>
+      </div>`;
+  }
+
+  function capas() {
+    if ($("capa-homicidios")) {
+      if ($("capa-homicidios").checked) calor.addTo(mapa);
+      else calor.remove();
+    }
+    if ($("capa-robos")) {
+      if ($("capa-robos").checked) capaRobos.addTo(mapa);
+      else capaRobos.remove();
+    }
+    dibujarRobos();
+  }
+
   function dibujarRanking() {
     const o = opciones();
     const enPeriodo = A.filtrar(activos(), o.desde, o.hasta);
@@ -225,6 +283,8 @@
   }
 
   mapa.on("click", (e) => elegir(e.latlng.lat, e.latlng.lng));
+  ["capa-homicidios", "capa-robos"].forEach((id) => { if ($(id)) $(id).addEventListener("change", capas); });
+  if (!robos && $("capa-robos")) $("capa-robos").disabled = true;
   ["desde", "hasta", "radio", "hora"].forEach((id) => $(id).addEventListener("change", actualizarTodo));
   $("modo-comparar").addEventListener("change", () => {
     lugares = lugares.slice(0, 1);
@@ -305,4 +365,5 @@
   }
 
   actualizarTodo();
+  capas();
 })();

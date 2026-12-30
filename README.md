@@ -22,9 +22,10 @@
 - **Nivel bajo, medio o alto** frente al resto de zonas de Quito.
 - **Compara dos lugares**, por ejemplo dos departamentos que piensas alquilar.
 - **Filtra por hora** para ver por dónde es más riesgoso pasar de noche.
+- **Robos por zona**: activa la capa naranja para ver los robos de cada administración zonal y si suben o bajan, separados por tipo.
 - **Comparte la consulta por WhatsApp**: quien abre el enlace ve el mismo informe.
 
-Usa los datos abiertos del Ministerio del Interior, de 2014 a noviembre de 2026. No guarda datos de las víctimas y redondea las ubicaciones a unos 100 metros.
+Homicidios: datos abiertos del Ministerio del Interior, de 2014 a noviembre de 2026, con el lugar redondeado a unos 100 metros y sin datos de las víctimas. Robos: cifras de la Policía Nacional por administración zonal, publicadas por el Municipio de Quito (enero a mayo de 2025).
 
 ## Cómo se ve
 
@@ -68,9 +69,12 @@ Eso escribe `docs/datos.js`. El script también acepta un CSV con las mismas col
 <details>
 <summary><b>Límites</b></summary>
 
-- Solo hay **homicidios intencionales** (homicidio, asesinato, femicidio, sicariato). Los robos y
-  otros delitos no están publicados con ubicación como datos abiertos; si se publican, se pueden
-  agregar con el mismo formato.
+- Los **homicidios intencionales** (homicidio, asesinato, femicidio, sicariato) tienen el lugar de cada caso.
+- Los **robos** solo se publican sumados por administración zonal, sin el lugar de cada robo. El círculo
+  de cada zona se dibuja en el centro de los casos de su distrito policial y representa toda la zona.
+  La cifra más reciente que encontré publicada es de enero a mayo de 2025.
+- Las **extorsiones** y otros delitos no tienen datos abiertos por zona o con ubicación, así que no
+  aparecen. Si se publican, se pueden agregar igual que los robos.
 - Los números no están ajustados por población ni por cuánta gente pasa por la zona.
 - Un nivel "bajo" no garantiza seguridad. Úsalo como un dato más para decidir.
 - Los 85 barrios que aparecen en los datos se buscan sin conexión. Otras direcciones se buscan en
@@ -96,6 +100,11 @@ Responde al problema ["Cómo saber cuáles son los lugares más seguros o insegu
 - Datos: Ministerio del Interior del Ecuador, Datos Abiertos Ecuador. Los datos incluidos se
   prepararon a partir de esos archivos oficiales, tal como los recopila y limpia el
   [Observatorio de Seguridad](https://github.com/jp1309/crimen) (MIT).
+- Robos: Policía Nacional / DAI Nacional, publicados en el
+  [Boletín #13 de Seguridad Ciudadana](https://siomsc.quito.gob.ec/seguridaddmq/documentos/2025/Boletin_Junio_2025.pdf)
+  (junio 2025, página 3) del Observatorio Metropolitano de Seguridad Ciudadana del Municipio de Quito.
+  Corte: 31 de mayo de 2025. Las cifras están copiadas en `docs/robos.js` y una prueba comprueba
+  que suman lo mismo que el boletín (6.133 en 2024 y 6.207 en 2025).
 - Mapa: [Leaflet](https://leafletjs.com) (BSD-2), [Leaflet.heat](https://github.com/Leaflet/Leaflet.heat)
   y teselas de © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright).
 

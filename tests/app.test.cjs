@@ -13,18 +13,22 @@ function elemento(id) {
   };
 }
 
-function cargarApp(datos, { hash = "" } = {}) {
-  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "hora", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion", "barrios", "mi-ubicacion"];
+function cargarApp(datos, { hash = "", robos = null } = {}) {
+  const ids = ["resumen-datos", "fuente", "desde", "hasta", "radio", "hora", "modo-comparar", "instruccion", "informe", "ranking", "buscar", "direccion", "barrios", "mi-ubicacion", "robos", "fuente-robos", "capa-homicidios", "capa-robos"];
   const elementos = Object.fromEntries(ids.map((id) => [id, elemento(id)]));
   elementos.radio.value = "1";
+  elementos["capa-homicidios"].checked = true;
   let clicMapa = null;
-  const capa = () => ({ addTo() { return this; }, remove() {}, bindTooltip() { return this; }, setLatLngs(p) { this.puntos = p; } });
+  const capa = () => ({ enMapa: false, addTo() { this.enMapa = true; return this; }, remove() { this.enMapa = false; }, bindTooltip(t) { this.tooltip = t; return this; }, setLatLngs(p) { this.puntos = p; } });
+  const circulos = [];
+  const grupo = capa();
   const calor = capa();
   const L = {
     map: () => ({ setView() { return this; }, on(tipo, fn) { if (tipo === "click") clicMapa = fn; } }),
-    tileLayer: capa, heatLayer: () => calor, circle: capa, marker: capa,
+    tileLayer: capa, heatLayer: () => calor, circle: capa, marker: capa, layerGroup: () => grupo,
+    circleMarker: () => { const c = capa(); circulos.push(c); return c; },
   };
-  const ventana = { DATOS_HOMICIDIOS: datos };
+  const ventana = { DATOS_HOMICIDIOS: datos, DATOS_ROBOS: robos };
   const historial = [];
   const contexto = vm.createContext({
     window: ventana, document: { getElementById: (id) => elementos[id] }, L,
@@ -35,7 +39,7 @@ function cargarApp(datos, { hash = "" } = {}) {
   const web = path.join(__dirname, "..", "docs");
   vm.runInContext(fs.readFileSync(path.join(web, "analisis.js"), "utf8").replace("typeof module !== \"undefined\" && module.exports", "false"), contexto);
   vm.runInContext(fs.readFileSync(path.join(web, "app.js"), "utf8"), contexto);
-  return { elementos, clic: (lat, lng) => clicMapa({ latlng: { lat, lng } }), calor, historial };
+  return { elementos, clic: (lat, lng) => clicMapa({ latlng: { lat, lng } }), calor, historial, grupo, circulos };
 }
 
 const DATOS = {
@@ -116,4 +120,41 @@ test("si la búsqueda en internet falla, lo dice sin romperse", async () => {
   app.elementos.direccion.value = "Calle que no existe";
   await app.elementos.buscar.oyentes.submit({ preventDefault() {} });
   assert.match(app.elementos.instruccion.textContent, /Elige un barrio de la lista o toca el mapa/);
+});
+
+test("la capa de robos muestra un círculo por zona, con su tabla y su fuente", () => {
+  const contexto = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "docs", "robos.js"), "utf8"), contexto);
+  const robos = contexto.window.DATOS_ROBOS;
+  const app = cargarApp(DATOS, { robos });
+  assert.equal(app.circulos.length, 10);
+  assert.match(app.circulos[0].tooltip, /Eugenio Espejo: 1\.532 robos de enero a mayo 2025 \(-3% que en 2024\)/);
+  assert.equal(app.grupo.enMapa, false);
+  assert.equal(app.elementos.robos.innerHTML, "");
+  assert.match(app.elementos["fuente-robos"].textContent, /Policía Nacional/);
+
+  app.elementos["capa-robos"].checked = true;
+  app.elementos["capa-robos"].oyentes.change();
+  assert.equal(app.grupo.enMapa, true);
+  const html = app.elementos.robos.innerHTML;
+  assert.match(html, /<td>La Mariscal<\/td><td class="num">531<\/td><td class="num sube">\+14%<\/td>/);
+  assert.match(html, /<td>Todo Quito<\/td><td class="num">6\.207<\/td>/);
+  assert.match(html, /Robo a domicilios<\/td><td class="num">357<\/td><td class="num baja">-14%/);
+  assert.match(html, /Boletin_Junio_2025\.pdf/);
+
+  app.elementos["capa-homicidios"].checked = false;
+  app.elementos["capa-homicidios"].oyentes.change();
+  assert.equal(app.calor.enMapa, false);
+});
+
+test("los totales de robos por zona y por tipo coinciden con el boletín", () => {
+  const contexto = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "docs", "robos.js"), "utf8"), contexto);
+  const r = contexto.window.DATOS_ROBOS;
+  const suma = (lista, k) => lista.reduce((s, x) => s + x[k], 0);
+  // Boletín #13, página 3: 6.133 robos de enero a mayo de 2024 y 6.207 en 2025.
+  for (const lista of [r.porZona, r.porTipo]) {
+    assert.equal(suma(lista, "a2024"), 6133);
+    assert.equal(suma(lista, "a2025"), 6207);
+  }
 });
