@@ -41,3 +41,6 @@ aside { max-height: 70vh; overflow: auto; }
 .robos-tabla td, .robos-tabla th { padding: .3rem .25rem; border-bottom: 1px solid var(--borde); text-align: left; }
 .robos-tabla td.num, .robos-tabla th.num { text-align: right; }
 .sube { color: var(--alto); } .baja { color: var(--bajo); }
+.robos-zona { display: flex; gap: .5rem; align-items: flex-start; margin-top: .6rem; padding-top: .6rem; border-top: 1px dashed var(--borde); font-size: .93rem; }
+.robos-zona .muestra { flex: 0 0 auto; margin-top: .25rem; }
+@media (max-width: 600px) { .capas { width: 100%; } }

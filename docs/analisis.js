@@ -220,6 +220,22 @@
     return distancia <= maxKm ? mejor : null;
   }
 
+  /**
+   * Distrito policial de un punto: el que más se repite entre los casos cercanos. Es mejor guía que el
+   * centro más cercano, porque los distritos no son redondos (Cumbayá queda lejos del centro de Tumbaco).
+   */
+  function distritoCercano(casos, lat, lon, radioKm = 2) {
+    const conteo = new Map();
+    for (const c of casos) {
+      if (!c.d || distanciaKm(lat, lon, c.lat, c.lon) > radioKm) continue;
+      conteo.set(c.d, (conteo.get(c.d) || 0) + 1);
+    }
+    let mejor = null;
+    let max = 0;
+    for (const [d, n] of conteo) if (n > max) { max = n; mejor = d; }
+    return mejor;
+  }
+
   /** Lee una consulta compartida. Ignora lo que no entiende. */
   function deEnlace(hash) {
     const estado = { lugares: [] };
@@ -243,7 +259,7 @@
   }
 
   const Analisis = {
-    FRANJAS, filtrarPorHora, aEnlace, deEnlace, sinTildes, nombrePropio, barrios, buscarBarrio, barrioCercano,
+    FRANJAS, filtrarPorHora, aEnlace, deEnlace, sinTildes, nombrePropio, barrios, buscarBarrio, barrioCercano, distritoCercano,
     distanciaKm, filtrar, enRadio, franjas, tendencia, celdasReferencia, nivel,
     ranking, porAnio, informeZona, comparar, sumarMeses,
   };

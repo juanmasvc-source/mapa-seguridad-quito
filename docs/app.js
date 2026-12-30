@@ -63,6 +63,38 @@
     }
   }
 
+  // Distrito policial (en los homicidios) → administración zonal (en los robos). La Mariscal no tiene distrito
+  // propio, así que se reconoce por el barrio más cercano.
+  const ZONA_DE_DISTRITO = {
+    "ELOY ALFARO": "Eloy Alfaro", QUITUMBE: "Quitumbe", "LA DELICIA": "La Delicia", "EUGENIO ESPEJO": "Eugenio Espejo",
+    "MANUELA SÁENZ": "Manuela Sáenz", "CALDERÓN": "Calderón", TUMBACO: "Tumbaco", "LOS CHILLOS": "Los Chillos", NANEGAL: "Chocó Andino",
+  };
+
+  function zonaDeRobos(lat, lon) {
+    if (!robos) return null;
+    const barrio = A.barrioCercano(listaBarrios, lat, lon, 0.9);
+    let nombre = barrio && barrio.nombre === "La Mariscal" ? "La Mariscal" : ZONA_DE_DISTRITO[A.distritoCercano(casos, lat, lon)];
+    if (!nombre) {
+      let menor = Infinity;
+      for (const z of robos.porZona) {
+        const d = A.distanciaKm(lat, lon, z.lat, z.lon);
+        if (d < menor) { menor = d; nombre = z.zona; }
+      }
+    }
+    return robos.porZona.find((z) => z.zona === nombre) || null;
+  }
+
+  function lineaRobos(lugar) {
+    const z = zonaDeRobos(lugar.lat, lugar.lon);
+    if (!z) return "";
+    const total = robos.porZona.reduce((s, x) => s + x.a2025, 0);
+    const pct = z.a2024 ? Math.round(((z.a2025 - z.a2024) / z.a2024) * 100) : 0;
+    return `<div class="robos-zona"><span class="muestra robos"></span><div>
+      <strong>Robos en la zona ${escapar(z.zona)}:</strong> ${z.a2025.toLocaleString("es-EC")} de ${robos.periodo} ${robos.anios[1]}
+      (<span class="${pct > 0 ? "sube" : pct < 0 ? "baja" : ""}">${textoCambio(z.a2024, z.a2025)}</span> que en ${robos.anios[0]}),
+      el ${Math.round((z.a2025 / total) * 100)}% de los robos de Quito. Es la cifra de toda la administración zonal, no solo de este punto.</div></div>`;
+  }
+
   function textoCambio(antes, ahora) {
     if (!antes) return "sin dato anterior";
     const pct = Math.round(((ahora - antes) / antes) * 100);
@@ -129,7 +161,7 @@
     }).join("");
   }
 
-  function tarjetaInforme(inf, titulo) {
+  function tarjetaInforme(inf, titulo, lugarRobos) {
     const o = opciones();
     const periodo = o.desde === o.hasta ? `en ${o.desde}` : `de ${o.desde} a ${o.hasta}`;
     const radio = inf.radioKm < 1 ? `${inf.radioKm * 1000} m` : `${inf.radioKm} km`;
@@ -145,6 +177,7 @@
         ${inf.total ? `<p>${inf.enLugarPublico} de ${inf.total} fueron en la vía pública u otro lugar público. Hora con más casos: ${peor[1]}.</p>
         ${barras(inf.franjas, inf.total)}` : ""}
         ${inf.subcircuitos.length ? `<p class="mini">Subcircuitos policiales: ${inf.subcircuitos.map((s) => escapar(s.nombre)).join(", ")}.</p>` : ""}
+        ${lugarRobos ? lineaRobos(lugarRobos) : ""}
       </div>`;
   }
 
@@ -173,13 +206,13 @@
           </table>
         </div>
         ${botonCompartir(`Comparé dos lugares de Quito: A tuvo ${r.a.total} homicidios cerca y B tuvo ${r.b.total} (${o.desde}-${o.hasta}).`)}
-        ${tarjetaInforme(r.a, "A: " + lugares[0].nombre)}
-        ${tarjetaInforme(r.b, "B: " + lugares[1].nombre)}`;
+        ${tarjetaInforme(r.a, "A: " + lugares[0].nombre, lugares[0])}
+        ${tarjetaInforme(r.b, "B: " + lugares[1].nombre, lugares[1])}`;
       return;
     }
     const lugar = lugares[0];
     const inf = A.informeZona(activos(), lugar.lat, lugar.lon, o);
-    $("informe").innerHTML = tarjetaInforme(inf, lugar.nombre)
+    $("informe").innerHTML = tarjetaInforme(inf, lugar.nombre, lugar)
       + botonCompartir(`Esta zona de Quito tuvo ${inf.total} homicidios a ${inf.radioKm} km (${o.desde}-${o.hasta}), nivel ${inf.nivel}.`);
   }
 

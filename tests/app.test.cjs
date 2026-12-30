@@ -158,3 +158,17 @@ test("los totales de robos por zona y por tipo coinciden con el boletín", () =>
     assert.equal(suma(lista, "a2025"), 6207);
   }
 });
+
+test("el informe del lugar suma los robos de su zona, sin decir que son de ese punto", () => {
+  const contexto = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "docs", "robos.js"), "utf8"), contexto);
+  const app = cargarApp(DATOS, { robos: contexto.window.DATOS_ROBOS });
+  app.clic(-0.3, -78.555);
+  const html = app.elementos.informe.innerHTML;
+  assert.match(html, /<span class="cifra">2<\/span> homicidios/);
+  assert.match(html, /Robos en la zona Quitumbe:<\/strong> 713 de enero a mayo 2025/);
+  assert.match(html, /no solo de este punto/);
+  const sin = cargarApp(DATOS);
+  sin.clic(-0.3, -78.555);
+  assert.ok(!sin.elementos.informe.innerHTML.includes("Robos en la zona"));
+});
